@@ -1,7 +1,7 @@
 ---
 title: "Warden: Auditable Security Remediation for Engineering Teams"
 sidebarTitle: "Introduction"
-description: "Warden is an autonomous security orchestration agent that wraps agentic vulnerability remediation in policy gates, audit artifacts, and CI-ready exit codes."
+description: "Autonomous security orchestration agent for engineering teams. Wraps agentic remediation in policy gates, audit artifacts, and CI-ready exit codes."
 ---
 
 Security tooling has two failure modes: tools that surface vulnerabilities but leave remediation entirely to humans, and AI coding agents that fix code interactively but leave no durable record of what changed, why it was allowed, and whether any policy was enforced. Warden sits in between. It is the control plane around agentic remediation — a CLI that scans your repositories, triages findings against configurable policy, applies safe fixes within defined limits, opens reviewable pull requests, and writes machine-readable artifacts that capture every decision in the run.
@@ -10,7 +10,7 @@ Security tooling has two failure modes: tools that surface vulnerabilities but l
 
 Every Warden run follows the same deterministic sequence, whether you invoke it locally or inside a GitHub Actions workflow:
 
-```
+```text
 scan → triage → policy check → fix safe issues → open PR → record rationale → pass/fail CI
 ```
 

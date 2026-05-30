@@ -143,6 +143,12 @@ warden dast https://staging.myapp.com --dry-run
 
 # Nmap only — skips Metasploit regardless of config
 warden dast https://staging.myapp.com --nmap-only
+
+# Metasploit only — skips Nmap (uses existing port data)
+warden dast https://staging.myapp.com --metasploit-only
+
+# Skip safety confirmation prompt (for CI environments)
+warden dast https://staging.myapp.com --no-confirm
 ```
 
 ## What Happens During a Scan

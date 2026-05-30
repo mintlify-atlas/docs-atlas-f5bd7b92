@@ -1,5 +1,5 @@
 ---
-title: "Policy Gates: Governing Automated Security Fixes"
+title: "Policy Gates: Control Automated Security Remediation"
 sidebarTitle: "Policy Gates"
 description: "Configure Warden's three policy gate types to control when automated fixes are allowed, when pipelines fail, and when human approval is required."
 ---
@@ -44,14 +44,14 @@ Fails the pipeline when the computed security posture meets or exceeds the confi
 
 **Posture levels and their risk score ranges:**
 
-| Posture | Risk Score Range | Priority |
-|---|---|---|
-| `stable` | 0 – 29 | 0 |
-| `guarded` | 30 – 59 | 1 |
-| `elevated` | 60 – 89 | 2 |
-| `critical` | 90 – 100 | 3 |
+| Posture | Risk Score Range | Priority | Valid `failOnPosture` value |
+|---|---|---|---|
+| `stable` | 0 – 29 | 0 | No — `stable` cannot be configured as a gate value |
+| `guarded` | 30 – 59 | 1 | Yes |
+| `elevated` | 60 – 89 | 2 | Yes |
+| `critical` | 90 – 100 | 3 | Yes |
 
-The posture priority order means `failOnPosture: "guarded"` will also trigger on `elevated` and `critical`. Setting it to `"critical"` only fires when the risk score reaches 90 or above.
+`failOnPosture` accepts `"guarded"`, `"elevated"`, or `"critical"` only — `"stable"` is not a valid gate value because it represents the absence of a security concern. The posture priority order means `failOnPosture: "guarded"` will also trigger on `elevated` and `critical`. Setting it to `"critical"` only fires when the risk score reaches 90 or above.
 
 **Mechanics:** `buildRemediationPlan()` derives the posture from `riskScore`. The risk score is computed as a weighted sum across all vulnerabilities: each finding contributes `SEVERITY_PRIORITY × 20` base points, plus up to 30 points from its CVSS score, plus 25 points if a known exploit is available. The total is capped at 100.
 

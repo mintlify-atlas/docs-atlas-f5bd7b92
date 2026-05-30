@@ -1,5 +1,5 @@
 ---
-title: "SAST and DAST: Warden's Two Scanning Modes"
+title: "SAST vs DAST: Warden's Two Scanning Modes Explained"
 sidebarTitle: "SAST vs DAST"
 description: "Understand when to use Warden's static dependency scanning versus its dynamic infrastructure scanning, and how each mode remediates findings."
 ---
@@ -25,7 +25,7 @@ SAST is the default mode. When you run `warden scan`, Warden inspects the projec
 ### Supported Ecosystems
 
 - **Node.js** — reads `package.json` and `package-lock.json`. Scanners: Snyk and npm-audit.
-- **Python** — reads `requirements.txt` or a `pyproject.toml`. Scanner: pip-audit.
+- **Python** — reads `requirements.txt`. Scanner: pip-audit.
 
 ### Scanner Fallback Chain
 

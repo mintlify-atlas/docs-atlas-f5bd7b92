@@ -302,7 +302,7 @@ Suppresses specific packages, vulnerability IDs, or whole severity levels from s
 
 ## Complete Example
 
-The following is the full annotated example from `examples/.wardenrc.example.json`:
+The following is the full example from `examples/.wardenrc.example.json`:
 
 ```json
 {
@@ -316,13 +316,14 @@ The following is the full annotated example from `examples/.wardenrc.example.jso
     "maxPerRun": 1,
     "minSeverity": "high",
     "autoMerge": false,
-    "branchPrefix": "warden/fix"
+    "branchPrefix": "sentinel/fix"
   },
   "github": {
     "assignees": [],
     "labels": [
       "security",
-      "automated"
+      "automated",
+      "sentinel"
     ],
     "reviewers": [],
     "autoAssign": true

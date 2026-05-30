@@ -23,7 +23,7 @@ warden bootstrap-ci --scanner npm-audit --severity high
 | Flag | Type | Default | Description |
 |---|---|---|---|
 | `--workflow-name <name>` | `string` | `warden.yml` | Filename for the generated workflow inside `.github/workflows/`. |
-| `--scanner <type>` | `snyk \| npm-audit \| pip-audit \| all` | `npm-audit` | Scanner to invoke in CI. Use `snyk` for deeper vulnerability intelligence or `npm-audit` for zero-credential audits. |
+| `--scanner <type>` | `snyk \| npm-audit \| all` | `npm-audit` | Scanner to invoke in CI. Use `snyk` for deeper vulnerability intelligence or `npm-audit` for zero-credential audits. |
 | `--severity <level>` | `low \| medium \| high \| critical` | `high` | Minimum severity that triggers a gate failure. Findings below this level are reported but do not fail the job. |
 | `--create-config` | flag | — | Create a default `.wardenrc.json` alongside the workflow if one does not already exist. |
 | `--force` | flag | — | Overwrite the workflow file (and config, if `--create-config` is set) even if they already exist on disk. |

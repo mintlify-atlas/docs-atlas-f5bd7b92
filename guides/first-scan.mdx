@@ -1,5 +1,5 @@
 ---
-title: "Running Your First Warden Security Scan"
+title: "Running Your First Warden Security Scan: A Complete Guide"
 sidebarTitle: "First Scan"
 description: "Run a complete Warden security scan from scratch — validating your environment, choosing a scanner, and reading every section of the output."
 ---
@@ -221,4 +221,4 @@ Warden's advisor computes a `posture` value that summarises the overall security
 | `guarded` | Medium findings present, risk score between 25 and 49. Monitor and schedule fixes. |
 | `stable` | Only low-severity or no findings. Risk score below 25. |
 
-A `critical` or `elevated` posture triggers a `warning` or `error` severity notification respectively if notifications are configured. The posture also drives the `--ci` policy gate — see the [Policy Gates](/concepts/policy-gates) page for details.
+A `critical` posture triggers an `error` severity notification and an `elevated` posture triggers a `warning` notification when notifications are configured. The posture also drives the `--ci` policy gate — see the [Policy Gates](/concepts/policy-gates) page for details.

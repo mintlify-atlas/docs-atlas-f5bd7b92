@@ -85,7 +85,7 @@ The result is a human-reviewable PR that records exactly what changed, why, what
     For each fixable vulnerability, the Engineer agent:
 
     1. Validates that no uncommitted changes are present (refuses to proceed if there are any)
-    2. Creates or checks out a branch named `warden/fix-<vulnerability-id>-<package-name>`
+    2. Creates or checks out a branch named `warden/fix-<package-name>`
     3. Locates the package in `package.json` (dependencies or devDependencies) or `requirements.txt`
     4. Writes the target version to the manifest, preserving the existing range prefix (`^`, `~`, or none)
     5. Runs `npm install --package-lock-only` to regenerate the lockfile
@@ -97,8 +97,8 @@ The result is a human-reviewable PR that records exactly what changed, why, what
     **Branch naming convention:**
 
     ```
-    warden/fix-NPM-lodash-1523-lodash
-    warden/fix-SNYK-JS-axios-1584-axios
+    warden/fix-lodash
+    warden/fix-axios
     ```
   </Step>
 
