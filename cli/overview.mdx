@@ -1,0 +1,97 @@
+---
+title: "Warden CLI: Command Reference Overview"
+sidebarTitle: "Overview"
+description: "Complete reference for every Warden CLI command — flags, arguments, exit codes, and global options for the autonomous warden entry point."
+---
+
+Warden is invoked through the `warden` binary, which is installed globally as part of the `@devdonzo/warden` npm package. Every workflow — scanning repositories, running dynamic tests, managing baselines, and configuring the agent — flows through this single entry point.
+
+## Installation
+
+```bash
+npm install -g @devdonzo/warden
+```
+
+Once installed, verify your setup with:
+
+```bash
+warden --version
+warden doctor
+```
+
+## Usage
+
+```bash
+warden [command] [arguments] [options]
+```
+
+Running `warden` with no command launches the local GUI console at `http://127.0.0.1:8787`.
+
+## Getting help
+
+```bash
+warden --help
+warden <command> --help
+```
+
+## All commands
+
+| Command | Description |
+|---|---|
+| `scan` | Scan a repository for security vulnerabilities and optionally apply AI-guided fixes |
+| `dast` | Run a Dynamic Application Security Testing scan against a configured target |
+| `baseline` | Create or enforce a committed security baseline for regression detection |
+| `config` | Create, show, or validate the `.wardenrc.json` configuration file |
+| `bootstrap-ci` | Generate a GitHub Actions workflow file for CI-based scanning |
+| `console` (alias: `ui`) | Open the Warden local GUI console in your browser |
+| `validate` | Check that the environment and dependencies are ready without running a scan |
+| `setup` | Run the interactive first-time setup wizard |
+| `init` | Initialize Warden in the current repository |
+| `status` | Show recent scan history and environment token status |
+| `clean` | Remove generated files such as `scan-results/` and `logs/` |
+| `doctor` | Diagnose common issues with Node.js, Git, npm, Snyk, and environment tokens |
+
+## Global flags
+
+These flags are supported by multiple commands:
+
+| Flag | Description |
+|---|---|
+| `-v, --verbose` | Enable verbose debug logging |
+| `-q, --quiet` | Suppress non-essential output (banner, section headers) |
+
+<Note>
+  The `--json` flag is available on `scan` and `baseline` to emit machine-readable output to stdout. When `--json` is active, quiet mode is enabled automatically so log lines do not pollute the JSON stream.
+</Note>
+
+## Command pages
+
+<CardGroup cols={2}>
+  <Card title="scan" icon="magnifying-glass" href="/cli/scan">
+    Scan a repository for vulnerabilities and apply AI-guided fixes
+  </Card>
+  <Card title="dast" icon="shield-halved" href="/cli/dast">
+    Dynamic Application Security Testing against live targets
+  </Card>
+  <Card title="baseline" icon="chart-line" href="/cli/baseline">
+    Create and enforce committed security baselines in CI
+  </Card>
+  <Card title="config" icon="gear" href="/cli/config">
+    Manage the `.wardenrc.json` configuration file
+  </Card>
+  <Card title="bootstrap-ci" icon="rocket" href="/cli/bootstrap-ci">
+    Generate a GitHub Actions workflow for automated scanning
+  </Card>
+  <Card title="console / ui" icon="desktop" href="/cli/console">
+    Launch the local browser-based GUI dashboard
+  </Card>
+  <Card title="validate" icon="circle-check" href="/cli/validate">
+    Validate environment and dependencies without scanning
+  </Card>
+  <Card title="status" icon="bars-progress" href="/cli/status">
+    View recent scan history and environment readiness
+  </Card>
+  <Card title="doctor" icon="stethoscope" href="/cli/doctor">
+    Diagnose issues and get suggestions for fixes
+  </Card>
+</CardGroup>

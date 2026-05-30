@@ -1,0 +1,258 @@
+---
+title: "DAST Infrastructure Scanning with Nmap and Metasploit"
+sidebarTitle: "DAST Scanning"
+description: "Set up and run Warden's DAST mode to discover open ports, exposed services, and infrastructure vulnerabilities using Nmap and Metasploit."
+---
+
+Warden's DAST (Dynamic Application Security Testing) mode complements dependency scanning by testing running infrastructure. Where SAST mode reads `package.json` and `requirements.txt` to find vulnerable libraries, DAST mode reaches out over the network to discover open ports, identify running services, and — optionally — validate whether known exploits succeed against them.
+
+Use DAST mode when you want to verify that your staging or production hosts are not exposing unnecessary attack surface: database ports reachable from the internet, outdated service versions, or misconfigurations that a dependency scanner would never see.
+
+<Warning>
+  **Legal notice — read before proceeding.** Only scan systems you own or have explicit written authorization to test. Unauthorized scanning may violate the Computer Fraud and Abuse Act (USA), the Computer Misuse Act (UK), and equivalent laws in other jurisdictions. By running `warden dast`, you confirm that you have proper authorization for the target and accept full responsibility for the scan.
+</Warning>
+
+## Prerequisites
+
+<Steps>
+  <Step title="Install Nmap">
+    Nmap is required for all DAST scans.
+
+    <CodeGroup>
+
+    ```bash macOS
+    brew install nmap
+    ```
+
+    ```bash Ubuntu / Debian
+    sudo apt-get install -y nmap
+    ```
+
+    ```bash Windows
+    # Download the installer from https://nmap.org/download.html
+    # and follow the setup wizard.
+    ```
+
+    </CodeGroup>
+
+    Verify the installation:
+
+    ```bash
+    nmap --version
+    ```
+  </Step>
+
+  <Step title="Optionally install Metasploit">
+    Metasploit is used for vulnerability validation after Nmap port discovery. It is optional — Nmap-only scans are fully supported via `--nmap-only`.
+
+    <CodeGroup>
+
+    ```bash macOS
+    brew install metasploit
+    ```
+
+    ```bash Linux
+    curl https://raw.githubusercontent.com/rapid7/metasploit-omnibus/master/config/templates/metasploit-framework-wrappers/msfupdate.erb > msfinstall
+    chmod 755 msfinstall
+    ./msfinstall
+    ```
+
+    </CodeGroup>
+
+    Verify:
+
+    ```bash
+    msfconsole --version
+    ```
+  </Step>
+
+  <Step title="Add DAST configuration to .wardenrc.json">
+    Warden will refuse to run `warden dast` unless a `dast` section is present and `dast.enabled` is `true`. Add the following to your `.wardenrc.json`:
+
+    ```json
+    {
+      "dast": {
+        "enabled": true,
+        "targets": [
+          {
+            "url": "https://staging.myapp.com",
+            "description": "Staging Environment",
+            "authorized": true,
+            "ports": "1-1000"
+          },
+          {
+            "url": "http://localhost:3000",
+            "description": "Local Development Server",
+            "authorized": true,
+            "ports": "3000,8080,8443"
+          }
+        ],
+        "nmap": {
+          "enabled": true,
+          "scanType": "standard",
+          "portRange": "1-1000",
+          "timing": 3,
+          "options": ["-sV"],
+          "outputFormat": "xml"
+        },
+        "metasploit": {
+          "enabled": false,
+          "mode": "scan-only",
+          "modules": [],
+          "timeout": 60000
+        },
+        "safety": {
+          "requireConfirmation": true,
+          "authorizedTargetsOnly": true,
+          "disableExploits": true,
+          "maxScanDuration": 1800000
+        }
+      }
+    }
+    ```
+
+    Every target must have `"authorized": true`. Warden checks this value before sending a single packet and will exit with an error if the flag is missing or `false`.
+  </Step>
+
+  <Step title="Validate the configuration">
+    ```bash
+    warden config --validate
+    ```
+
+    A successful validation prints:
+
+    ```
+    ✓ Configuration is valid!
+    ```
+
+    If the DAST section is malformed (missing required fields, invalid scan type, etc.), Warden lists every error so you can correct them before running a live scan.
+  </Step>
+</Steps>
+
+## Running a DAST Scan
+
+```bash
+# Standard scan against a configured authorized target
+warden dast https://staging.myapp.com
+
+# Verbose output — shows raw Nmap and Metasploit output
+warden dast https://staging.myapp.com --verbose
+
+# Dry run — validates config and target authorization, prints what would run
+warden dast https://staging.myapp.com --dry-run
+
+# Nmap only — skips Metasploit regardless of config
+warden dast https://staging.myapp.com --nmap-only
+```
+
+## What Happens During a Scan
+
+Warden's DAST pipeline runs in this order:
+
+<Steps>
+  <Step title="Configuration and authorization check">
+    Warden loads `.wardenrc.json`, validates the DAST section, and looks up the requested target URL. If the target is not listed in `dast.targets` or its `authorized` field is not `true`, the run stops immediately with a non-zero exit code.
+  </Step>
+
+  <Step title="Safety warning">
+    When `safety.requireConfirmation: true` is set (the default), Warden prints a legal notice reminding you of your authorization obligations and asks you to confirm before proceeding. Pass `--no-confirm` to suppress the prompt in CI environments where authorization is pre-established.
+  </Step>
+
+  <Step title="Nmap port and service discovery">
+    The `NmapScanner` runs the configured scan type against the target host. Nmap discovers open ports and identifies running services and their versions (`-sV`). Results are written to `scan-results/dast/nmap-<TIMESTAMP>.xml`.
+
+    Nmap findings are normalized into the same `Vulnerability[]` schema used by SAST scanners, with the `targetHost`, `targetPort`, and `service` fields populated.
+  </Step>
+
+  <Step title="Metasploit validation (optional)">
+    If `metasploit.enabled: true`, the `MetasploitScanner` receives the Nmap findings and attempts to validate each one using the configured modules. In `scan-only` mode (the default), only auxiliary modules run — no exploits are executed. Results are merged with the Nmap findings.
+  </Step>
+
+  <Step title="Report generation and advisory PR">
+    Merged results are written to `scan-results/dast/scan-<TIMESTAMP>.json` and an HTML report is generated. If `GITHUB_TOKEN` is set, the Diplomat agent opens an **advisory PR** — distinct from an auto-fix PR — that contains a prioritized findings summary and manual remediation steps for each issue.
+  </Step>
+</Steps>
+
+## DAST Output Artifacts
+
+| Artifact | Location |
+|---|---|
+| Normalized JSON findings | `scan-results/dast/scan-<TIMESTAMP>.json` |
+| Nmap raw output | `scan-results/dast/nmap-<TIMESTAMP>.xml` |
+| Metasploit output | `scan-results/dast/msf-output-<TIMESTAMP>.txt` |
+| HTML report | `scan-results/scan-results.html` |
+| Latest normalized findings | `scan-results/scan-results.json` |
+
+## Advisory PRs vs Auto-Fix PRs
+
+DAST findings describe infrastructure problems — open firewall ports, exposed database services, outdated server software — that Warden cannot fix by editing a text file. As a result, DAST mode creates **advisory PRs** rather than auto-fix PRs.
+
+| | SAST Auto-Fix PR | DAST Advisory PR |
+|---|---|---|
+| **What changed** | `package.json` / `requirements.txt` version bump | No code changes |
+| **Who applies the fix** | Engineer agent (automated) | Human operator |
+| **Remediation type** | Dependency upgrade | Firewall rule, config change, service restart |
+| **Auto-merge eligible** | Yes (if configured) | Never |
+
+The advisory PR body includes a severity breakdown, a finding per open port or service, and specific remediation guidance (e.g., "restrict port 3306 to trusted IPs via firewall rule").
+
+## Nmap Scan Types
+
+Set `dast.nmap.scanType` in `.wardenrc.json` to control the scan aggressiveness:
+
+| Type | Speed | Detail | Root Required |
+|---|---|---|---|
+| `quick` | Fast | Port list only | No |
+| `standard` | Moderate | Ports + service versions | No |
+| `comprehensive` | Slow | Full service + OS detection | Yes (on some systems) |
+| `stealth` | Slow | SYN scan — less visible in logs | Yes |
+
+## Metasploit Modes
+
+Set `dast.metasploit.mode` to control what Metasploit does with the Nmap findings:
+
+| Mode | What it does |
+|---|---|
+| `scan-only` | Runs auxiliary discovery modules only — no exploit attempts |
+| `safe-exploits` | Runs non-destructive verification modules |
+| `full` | All modules including exploit attempts — requires explicit confirmation |
+
+## Safety Configuration Reference
+
+```json
+{
+  "safety": {
+    "requireConfirmation": true,
+    "authorizedTargetsOnly": true,
+    "disableExploits": true,
+    "maxScanDuration": 1800000
+  }
+}
+```
+
+| Field | Default | Effect when `true` / set |
+|---|---|---|
+| `requireConfirmation` | `true` | Prints legal notice and waits for confirmation before scanning |
+| `authorizedTargetsOnly` | `true` | Refuses to scan any target without `"authorized": true` |
+| `disableExploits` | `true` | Forces Metasploit into `scan-only` mode regardless of `mode` setting |
+| `maxScanDuration` | `1800000` | Kills the scan after this many milliseconds (30 min default) |
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="nmap: command not found">
+    Nmap is not installed or not on `PATH`. Install it using the commands in the Prerequisites section above, then verify with `nmap --version`.
+  </Accordion>
+  <Accordion title='Target "https://staging.myapp.com" not found in configuration'>
+    The URL you passed to `warden dast` does not match any entry in `dast.targets`. Check that the URL string in your command exactly matches the `url` field in `.wardenrc.json` (including `http://` vs `https://` and trailing slashes).
+  </Accordion>
+  <Accordion title="DAST is not configured">
+    Your `.wardenrc.json` is missing the `dast` section, or `dast.enabled` is `false`. Create a default config with `warden config --create`, add the `dast` block shown above, and re-run `warden config --validate`.
+  </Accordion>
+  <Accordion title="Target is not authorized for scanning">
+    The target entry exists in `.wardenrc.json` but `authorized` is `false` or missing. Set `"authorized": true` only after confirming you have written authorization to scan the system.
+  </Accordion>
+  <Accordion title="Permission denied / requires root (Linux)">
+    Some Nmap scan types (e.g. `stealth`) send raw packets that require root. Either run `sudo warden dast <target>` or switch to a non-privileged scan type by setting `"scanType": "standard"` and `"options": ["-sT"]` in your Nmap config.
+  </Accordion>
+</AccordionGroup>

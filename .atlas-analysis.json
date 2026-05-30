@@ -1,0 +1,115 @@
+{
+  "projectType": "cli-tool",
+  "projectName": "Warden",
+  "projectDescription": "Autonomous security orchestration agent that scans repositories for vulnerabilities, applies governed auto-fixes, and opens auditable pull requests — all within configurable policy gates.",
+  "theme": "aspen",
+  "primaryColor": "#1E3A5F",
+  "lightColor": "#4A90D9",
+  "darkColor": "#0A1E35",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "installation"
+            ]
+          },
+          {
+            "group": "Core Concepts",
+            "pages": [
+              "concepts/how-it-works",
+              "concepts/sast-vs-dast",
+              "concepts/policy-gates",
+              "concepts/artifacts"
+            ]
+          },
+          {
+            "group": "Configuration",
+            "pages": [
+              "configuration/wardenrc",
+              "configuration/environment-variables",
+              "configuration/dast-config"
+            ]
+          },
+          {
+            "group": "CI Integration",
+            "pages": [
+              "ci/github-actions",
+              "ci/baseline-management"
+            ]
+          },
+          {
+            "group": "Guides",
+            "pages": [
+              "guides/first-scan",
+              "guides/auto-fix-prs",
+              "guides/dast-scanning",
+              "guides/notifications"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "CLI Reference",
+        "groups": [
+          {
+            "group": "Commands",
+            "pages": [
+              "cli/overview",
+              "cli/scan",
+              "cli/dast",
+              "cli/baseline",
+              "cli/config",
+              "cli/bootstrap-ci",
+              "cli/console",
+              "cli/validate",
+              "cli/status",
+              "cli/doctor"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "SAST dependency scanning via npm-audit, pip-audit, and Snyk with automatic fallback",
+    "DAST infrastructure scanning using Nmap and Metasploit Framework",
+    "Governed auto-fix PRs with configurable severity gates and fix limits",
+    "Policy engine with CI exit codes, approval requirements, and posture gates",
+    "Accepted-risk security baselines with regression-only enforcement",
+    "Durable JSON artifact contracts (scan results, agent run records, approval requests)",
+    "Run history, trend detection, and recurring vulnerable package memory",
+    "Local GUI console for visualizing posture, findings, and run history",
+    "GitHub Actions CI bootstrap generator",
+    "Email and webhook notification support (Resend, Slack, Discord)"
+  ],
+  "publicApiSurface": [
+    "warden scan [repository-or-path]",
+    "warden dast <target>",
+    "warden baseline --create / --check",
+    "warden config --show / --create / --validate",
+    "warden bootstrap-ci",
+    "warden console",
+    "warden validate",
+    "warden setup",
+    "warden init",
+    "warden status",
+    "warden clean",
+    "warden doctor",
+    "runWarden(options: WardenOptions): Promise<WardenRunResult>",
+    "SastWorkflow",
+    "DastWorkflow",
+    "ConfigManager",
+    "evaluatePolicy()",
+    "writeBaseline() / compareBaseline() / hasBaselineRegression()",
+    "bootstrapGitHubActions()",
+    "NotificationService",
+    "MemoryService",
+    "RunHistoryService"
+  ]
+}

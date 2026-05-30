@@ -1,0 +1,108 @@
+---
+title: "warden config: Manage Warden Configuration Files"
+sidebarTitle: "config"
+description: "Create, inspect, and validate the .wardenrc.json configuration file that controls every aspect of Warden's scanning behaviour and policy."
+---
+
+`warden config` helps you manage the `.wardenrc.json` file that Warden reads at startup. Use it to generate a default configuration for a new project, inspect the resolved configuration in effect for the current directory, or validate an existing file for schema errors before committing it to version control.
+
+## Synopsis
+
+```bash
+warden config [options]
+```
+
+<Note>
+  With no flags, `warden config` prints a usage hint: `Use --show, --create, or --validate`. At least one action flag is required for the command to do anything.
+</Note>
+
+## Flags
+
+<ParamField query="--create" type="boolean">
+  Write a default `.wardenrc.json` to the current directory (or to the path specified by `--path`). Warden will not overwrite an existing file — if the target path already exists, the command exits with an error. Delete or rename the existing file first if you want to regenerate it.
+</ParamField>
+
+<ParamField query="--show" type="boolean">
+  Read and print the resolved configuration that Warden would use for the current directory. Useful for verifying that environment-specific overrides and the correct file are being picked up.
+</ParamField>
+
+<ParamField query="--validate" type="boolean">
+  Parse the configuration file and run schema validation against it. Prints a success message if the file is valid, or lists every validation error if it is not. Exits with code `1` on validation failure.
+</ParamField>
+
+<ParamField query="--path" type="string">
+  Override the path to the configuration file. Applies to `--create`, `--show`, and `--validate`. When omitted, Warden looks for `.wardenrc.json` in the current working directory.
+</ParamField>
+
+## Examples
+
+<CodeGroup>
+```bash Create a default configuration file
+warden config --create
+```
+
+```bash Print the current resolved configuration
+warden config --show
+```
+
+```bash Validate the configuration file before committing
+warden config --validate
+```
+
+```bash Create a configuration file at a custom path
+warden config --create --path ./configs/warden.json
+```
+
+```bash Validate a configuration file at a custom path
+warden config --validate --path ./configs/warden.json
+```
+</CodeGroup>
+
+## Default configuration structure
+
+Running `warden config --create` generates a `.wardenrc.json` with safe defaults that you can then customise for your project:
+
+```json
+{
+  "scanner": "npm-audit",
+  "autoFix": true,
+  "createPR": true,
+  "severityThreshold": "high",
+  "ignoredVulnerabilities": [],
+  "labelsForPR": ["security", "warden"],
+  "outputFormat": "text",
+  "verbose": false,
+  "dryRun": false,
+  "dast": {
+    "enabled": false,
+    "targets": [],
+    "nmap": {
+      "enabled": true,
+      "scanType": "standard"
+    },
+    "metasploit": {
+      "enabled": false,
+      "mode": "scan-only"
+    },
+    "safety": {
+      "requireConfirmation": true,
+      "authorizedTargetsOnly": true,
+      "disableExploits": true
+    }
+  }
+}
+```
+
+<Tip>
+  After creating a default file, run `warden config --validate` to confirm it passes schema checks before you start editing it. Re-validate each time you modify the file to catch typos or invalid values early.
+</Tip>
+
+<Warning>
+  `--create` will not overwrite an existing `.wardenrc.json`. If you want to start fresh, delete or rename the existing file before running `warden config --create`.
+</Warning>
+
+## Related commands
+
+- `warden setup` — interactive wizard that creates and populates the configuration file for you
+- [`warden validate`](/cli/validate) — validate the entire environment, not just the config file
+- [`warden scan`](/cli/scan) — reads `.wardenrc.json` at runtime; command-line flags take precedence over file values

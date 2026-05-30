@@ -1,0 +1,224 @@
+---
+title: "Running Your First Warden Security Scan"
+sidebarTitle: "First Scan"
+description: "Run a complete Warden security scan from scratch — validating your environment, choosing a scanner, and reading every section of the output."
+---
+
+Warden orchestrates a multi-stage pipeline each time you run `warden scan`: pre-flight validation, dependency scanning via your chosen scanner, agentic triage, posture assessment, memory tracking, report generation, and policy evaluation. This guide walks you through the entire flow from a clean terminal to a written artifact bundle in `scan-results/`.
+
+## Prerequisites
+
+- **Node.js ≥ 18** — required by the Warden CLI itself
+- **Git** — required for branch and PR operations
+- A **Node.js** project (contains `package.json`) or a **Python** project (contains `requirements.txt`) in the directory you plan to scan
+
+Install Warden globally if you haven't already:
+
+```bash
+npm install -g @devdonzo/warden
+```
+
+## Walk Through Your First Scan
+
+<Steps>
+  <Step title="Validate your environment">
+    Before scanning, confirm that Warden can see everything it needs:
+
+    ```bash
+    warden validate
+    ```
+
+    This runs `validator.validateAll()` and prints one line per check — Node version, Git, npm, and optionally Snyk. For a deeper diagnosis with fix suggestions, run:
+
+    ```bash
+    warden doctor
+    ```
+
+    `warden doctor` reports on each dependency (Node.js ≥ 18, Git, npm, Snyk CLI), token availability (`GITHUB_TOKEN`, `SNYK_TOKEN`), and whether `package.json` is present in the working directory.
+
+    Fix any **errors** before continuing. **Warnings** (e.g., Snyk not installed) are safe to ignore if you plan to use `npm-audit`.
+  </Step>
+
+  <Step title="Run a dry-run scan">
+    A dry-run lets you see exactly what Warden would do — findings, triage, policy decisions — without creating any branches or PRs.
+
+    ```bash
+    warden scan . --dry-run --scanner npm-audit --severity high --max-fixes 2
+    ```
+
+    Flag breakdown:
+
+    | Flag | What it does |
+    |---|---|
+    | `.` | Scan the current directory |
+    | `--dry-run` | Suppress branch creation and PR opening |
+    | `--scanner npm-audit` | Use npm audit as the primary scanner |
+    | `--severity high` | Only triage vulnerabilities rated `high` or `critical` |
+    | `--max-fixes 2` | Plan at most 2 auto-fixes (dry-run won't apply them) |
+
+    <Tip>
+      Always start with `--dry-run` when scanning a repository for the first time. It writes every artifact to `scan-results/` without touching Git, so you can review the agent's reasoning before authorizing real changes.
+    </Tip>
+  </Step>
+
+  <Step title="Read the terminal output sections">
+    Warden structures its output into labelled sections. Here is what each one means:
+
+    **🔍 Pre-flight Validation**
+
+    Runs before the scan. Any hard failure here (missing `package.json`, invalid Git state) will stop the run with exit code 1.
+
+    **Scan results**
+
+    The raw finding counts from the scanner:
+
+    ```
+    Total: 14  Critical: 1  High: 3  Medium: 7  Low: 3
+    ```
+
+    **🧠 Agentic Assessment**
+
+    The advisor's computed posture, risk score, and one-line summary:
+
+    ```
+    Posture:    elevated
+    Risk Score: 58/100
+    3 high-severity findings — 2 are auto-fixable via dependency upgrades.
+    ```
+
+    **📈 Trend**
+
+    Compares the current run against the previous one stored in `scan-results/history.json`:
+
+    ```
+    Trend: improving
+    ```
+
+    Values are `improving`, `worsening`, `unchanged`, or `first-run`.
+
+    **🧠 Memory**
+
+    Shows recurring vulnerable packages tracked across runs:
+
+    ```
+    Tracked Runs: 4
+    lodash: 3 hit(s), last severity high
+    axios:  2 hit(s), last severity medium
+    ```
+
+    **📝 Reports**
+
+    Paths of every artifact written during the run:
+
+    ```
+    Markdown:        scan-results/warden-report.md
+    HTML:            scan-results/scan-results.html
+    Agent Run Record: scan-results/agent-run-record.json
+    ```
+
+    **🚦 Policy**
+
+    The policy engine's verdict — whether approval is required and whether the pipeline should fail:
+
+    ```
+    Approval Required: no
+    Pipeline Failure:  no
+    ```
+  </Step>
+
+  <Step title="Inspect the scan artifact">
+    Open `scan-results/scan-results.json` to see the normalized scanner output. Every scanner writes to this file using the same schema:
+
+    ```json
+    {
+      "timestamp": "2025-01-15T14:23:07.412Z",
+      "scanner": "npm-audit",
+      "summary": {
+        "total": 14,
+        "critical": 1,
+        "high": 3,
+        "medium": 7,
+        "low": 3
+      },
+      "vulnerabilities": [
+        {
+          "id": "NPM-lodash-1523",
+          "title": "Prototype Pollution in lodash",
+          "severity": "high",
+          "packageName": "lodash",
+          "version": "4.17.15",
+          "fixedIn": ["4.17.21"],
+          "description": "Dependency path: lodash. Direct dependency can be upgraded to 4.17.21."
+        }
+      ]
+    }
+    ```
+
+    The full agent handoff record is in `scan-results/agent-run-record.json`. It includes the risk score, posture, the IDs of every vulnerability selected for remediation, the policy decision, and a `whyMatters` field explaining the agent's reasoning — written as a durable artifact so future runs, reviewers, or other agents can understand what happened.
+  </Step>
+
+  <Step title="Open the local console">
+    Warden ships a local web console that renders the full artifact bundle as a readable dashboard:
+
+    ```bash
+    warden console
+    ```
+
+    The console binds to `http://127.0.0.1:8787` by default and opens in your browser. It shows:
+
+    - The latest scan summary and posture gauge
+    - A filterable vulnerability table
+    - Trend chart across historical runs
+    - The memory hotspot list
+    - Links to every generated report
+
+    Press `Ctrl+C` to stop the console server.
+  </Step>
+</Steps>
+
+## Choosing a Scanner
+
+Pass `--scanner <type>` to `warden scan` to control which tool produces the raw findings.
+
+<CardGroup cols={2}>
+  <Card title="snyk" icon="shield-check">
+    **Recommended for production.** Uses the Snyk CLI and requires `SNYK_TOKEN`. Delivers rich CVE metadata, CVSS scores, and fix versions. Falls back to `npm-audit` automatically when Snyk is unavailable and `scanner.fallback: true` is set in `.wardenrc.json`.
+  </Card>
+  <Card title="npm-audit" icon="npm">
+    **Best for local and CI use without a Snyk account.** Runs `npm audit --json` in the project directory. No token required. Severity mapping normalises npm's `moderate` label to `medium`.
+  </Card>
+  <Card title="pip-audit" icon="python">
+    **Use for Python projects.** Runs `python3 -m pip_audit -r requirements.txt --format=json`. Requires `requirements.txt` and `pip-audit` installed in the Python environment.
+  </Card>
+  <Card title="all" icon="layers">
+    Runs every registered scanner and merges the results. Useful when a project contains both `package.json` and `requirements.txt`.
+  </Card>
+</CardGroup>
+
+<Note>
+  If you specify `--scanner snyk` but the Snyk CLI is not installed or `SNYK_TOKEN` is not set, Warden automatically falls back to `npm-audit` when `scanner.fallback: true` is configured in `.wardenrc.json` (the default). The fallback chain is: Snyk → npm-audit.
+</Note>
+
+## Severity Levels
+
+The `--severity` flag sets the minimum severity that Warden will triage and consider for auto-fixing. Findings below that threshold are still recorded in the artifact but are excluded from the remediation plan.
+
+| Level | When to use |
+|---|---|
+| `critical` | Suppress all noise; only act on the most dangerous findings |
+| `high` | **Recommended starting point** — catches real-world exploitable issues without overwhelming the fix budget |
+| `medium` | Useful in hardening phases once critical and high findings are resolved |
+| `low` | Comprehensive audits only; generates significant volume |
+
+## Understanding Posture
+
+Warden's advisor computes a `posture` value that summarises the overall security health of the scanned project:
+
+| Posture | What it means |
+|---|---|
+| `critical` | One or more critical findings with exploit potential, or risk score ≥ 80. Immediate action required. |
+| `elevated` | High-severity findings present, or risk score between 50 and 79. Plan remediation this sprint. |
+| `guarded` | Medium findings present, risk score between 25 and 49. Monitor and schedule fixes. |
+| `stable` | Only low-severity or no findings. Risk score below 25. |
+
+A `critical` or `elevated` posture triggers a `warning` or `error` severity notification respectively if notifications are configured. The posture also drives the `--ci` policy gate — see the [Policy Gates](/concepts/policy-gates) page for details.

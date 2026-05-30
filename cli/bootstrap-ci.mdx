@@ -1,0 +1,185 @@
+---
+title: "warden bootstrap-ci: Generate GitHub Actions Workflows"
+sidebarTitle: "bootstrap-ci"
+description: "Scaffold a ready-to-use GitHub Actions workflow that runs Warden security scans on every pull request, push to main, and a weekly schedule."
+---
+
+The `bootstrap-ci` command writes a GitHub Actions workflow file into your repository so that Warden runs automatically in CI. On each pull request against `main`, every push to `main`, and on a weekly Monday-morning schedule, the generated workflow installs your project dependencies, executes `warden scan --ci`, and uploads scan artifacts for later review. The command is safe to run multiple times: existing files are left untouched unless you pass `--force`.
+
+## Synopsis
+
+```bash
+warden bootstrap-ci [options]
+```
+
+## Flags
+
+| Flag | Type | Default | Description |
+|---|---|---|---|
+| `--workflow-name <name>` | string | `warden.yml` | Filename for the generated workflow inside `.github/workflows/`. |
+| `--scanner <type>` | string | `npm-audit` | Scanner to invoke in CI. Accepts `snyk`, `npm-audit`, or `all`. |
+| `--severity <level>` | string | `high` | Minimum severity gate that fails the pipeline. Accepts `low`, `medium`, `high`, or `critical`. |
+| `--create-config` | boolean flag | — | Write a default `.wardenrc.json` to the repository root if one does not already exist. |
+| `--force` | boolean flag | — | Overwrite generated files even when they already exist. |
+
+<Note>
+The `--scanner` flag default in `bootstrap-ci` is `npm-audit`, which differs from the `scan` command's default of `snyk`. This makes the generated workflow dependency-free — no Snyk CLI installation is required unless you explicitly pass `--scanner snyk`.
+</Note>
+
+## What it creates
+
+Running `warden bootstrap-ci` may create up to two files depending on the flags you supply:
+
+| Path | When created |
+|---|---|
+| `.github/workflows/warden.yml` | Always (or the name you pass to `--workflow-name`). |
+| `.wardenrc.json` | Only when `--create-config` is passed **and** the file does not already exist. |
+
+The workflow directory (`.github/workflows/`) is created automatically if it does not exist.
+
+## Output
+
+After the command runs, Warden reports which files were created and which were skipped because they already existed:
+
+```
+✓ Created files:
+    /path/to/your-repo/.github/workflows/warden.yml
+
+Next steps:
+  1. Review the generated workflow.
+  2. Add repository secrets such as SNYK_TOKEN if needed.
+  3. Commit and push the workflow to enable CI scanning.
+```
+
+If a file already exists and `--force` was not passed, you will see a warning instead of a success line:
+
+```
+⚠ Skipped existing files:
+    /path/to/your-repo/.github/workflows/warden.yml
+```
+
+## Generated workflow
+
+The command renders the following GitHub Actions workflow. The `--scanner` and `--severity` values you pass are interpolated directly into the `warden scan` invocation.
+
+```yaml
+name: Warden Security Patrol
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+jobs:
+  warden:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install project dependencies
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          elif [ -f package.json ]; then
+            npm install
+          else
+            echo "No package.json found; skipping dependency install"
+          fi
+
+      - name: Run Warden
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+        run: >
+          npx @devdonzo/warden scan .
+          --ci
+          --json
+          --scanner npm-audit
+          --severity high
+
+      - name: Upload Warden artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: warden-artifacts
+          path: |
+            scan-results
+            SECURITY-ADVISORY.md
+```
+
+<Warning>
+The `pull-requests: write` permission is required so Warden can open fix pull requests. If your organization enforces a stricter default permissions policy, add this permission block explicitly in your workflow settings.
+</Warning>
+
+## Repository secrets
+
+The generated workflow references two secrets. You must add these in your repository's **Settings → Secrets and variables → Actions** page before the workflow will run successfully:
+
+| Secret | Required | Purpose |
+|---|---|---|
+| `GITHUB_TOKEN` | Yes | Automatically provided by GitHub Actions — no manual setup needed. Required for Warden to open pull requests. |
+| `SNYK_TOKEN` | Only with `--scanner snyk` | Your Snyk API authentication token. Leave unset when using `npm-audit`. |
+
+## Examples
+
+<CodeGroup>
+
+```bash Minimal (npm-audit, high severity)
+warden bootstrap-ci
+```
+
+```bash Custom scanner and severity
+warden bootstrap-ci --scanner snyk --severity critical
+```
+
+```bash Generate config and workflow together
+warden bootstrap-ci --scanner npm-audit --severity high --create-config
+```
+
+```bash Overwrite an existing workflow
+warden bootstrap-ci --force
+```
+
+```bash Custom workflow filename
+warden bootstrap-ci --workflow-name security-scan.yml
+```
+
+</CodeGroup>
+
+## Next steps
+
+<Steps>
+  <Step title="Review the generated workflow">
+    Open `.github/workflows/warden.yml` and confirm the scanner and severity settings match your project's requirements.
+  </Step>
+  <Step title="Add repository secrets">
+    If you chose `--scanner snyk`, add `SNYK_TOKEN` to your repository secrets. `GITHUB_TOKEN` is supplied automatically by GitHub Actions.
+  </Step>
+  <Step title="Commit and push">
+    Stage and push the new workflow file. GitHub Actions will pick it up immediately on the next qualifying event.
+
+    ```bash
+    git add .github/workflows/warden.yml
+    git commit -m "ci: add Warden security patrol workflow"
+    git push
+    ```
+  </Step>
+  <Step title="Verify the first run">
+    Navigate to the **Actions** tab in your repository. The *Warden Security Patrol* workflow should appear and trigger on your next pull request or push to `main`.
+  </Step>
+</Steps>
